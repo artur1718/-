@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Отслеживание транспорта</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        body { margin: 0; font-family: Arial, sans-serif; }
+        #map { height: 100vh; width: 100%; }
+        #panel {
+            position: absolute; top: 10px; left: 50px; z-index: 1000;
+            background: white; padding: 8px 14px; border-radius: 6px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.3); font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="panel">Транспорт на карте: <span id="count">0</span></div>
+    <div id="map"></div>
+
+    <script>
+        // Простейшая карта с центром на Москве
+        const map = L.map('map').setView([55.751244, 37.618423], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+
+        const markers = {}; // vehicle_id -> L.marker
+
+        async function updatePositions() {
+            const res = await fetch('/api/vehicles');
+            const vehicles = await res.json();
+
+            document.getElementById('count').innerText = vehicles.length;
+
+            vehicles.forEach(v => {
+                const pos = [v.lat, v.lon];
+                if (markers[v.vehicle_id]) {
+                    markers[v.vehicle_id].setLatLng(pos);
+                } else {
+                    markers[v.vehicle_id] = L.marker(pos).addTo(map)
+                        .bindPopup(v.vehicle_id);
+                }
+                markers[v.vehicle_id].getPopup().setContent(
+                    `<b>${v.vehicle_id}</b><br>Обновлено: ${v.ts}`
+                );
+            });
+        }
+
+        updatePositions();
+        setInterval(updatePositions, 2000); // обновляем каждые 2 секунды
+    </script>
+</body>
+</html>
